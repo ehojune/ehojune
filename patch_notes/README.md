@@ -1,5 +1,11 @@
 # Patch notes
 
+## 2026-12-31
+
+| Change |
+|---|
+| Launch [Observatory](../observatory/) with daily Korean news cards, research notes and primary sources. |
+
 ## 2026-10-29
 
 | Change |

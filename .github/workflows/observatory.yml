@@ -1,0 +1,42 @@
+name: Publish Observatory
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'observatory/docs/reference/*.json'
+      - 'observatory/tools/**'
+      - '.github/workflows/observatory.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: observatory-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'ehojune/ehojune' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 2
+      - name: Check the editorial rules and typeset cards
+        run: |
+          node --test observatory/tools/edition.test.mjs
+          node observatory/tools/build.mjs --all
+      - name: Publish generated files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- observatory/README.md ':(glob)observatory/????/README.md' ':(glob)observatory/????/??/README.md' ':(glob)observatory/????-??-??/*.svg' ':(glob)observatory/????-??-??/README.md'
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          trailer="$(git log -1 --format=%B -- observatory/docs/reference/ | tail -n +1 | grep -E '^Co-Authored-By: Codex [(][a-zA-Z0-9._-]+[)] <199175422\+chatgpt-codex-connector\[bot\]@users\.noreply\.github\.com>$' | tail -1 || true)"
+          if [ -z "$trailer" ]; then trailer='Co-Authored-By: Codex (GPT-6) <199175422+chatgpt-codex-connector[bot]@users.noreply.github.com>'; fi
+          git commit -m 'Publish Observatory cards and archive' -m "$trailer"
+          git push origin HEAD:main

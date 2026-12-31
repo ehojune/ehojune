@@ -8,6 +8,10 @@ I study biological questions through genomics and multi-omics. I develop and wor
 
 [Research & portfolio](https://hojune-research.notion.site/24dfae63f303808093fff6e8ec820708) · [GitHub projects](https://github.com/ehojune?tab=repositories)
 
+## [Observatory](observatory/)
+
+Daily AI news and research highlights in biology, medicine and genomics, in Korean.
+
 ## Selected projects
 
 | Project | What it does |
