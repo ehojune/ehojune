@@ -1,8 +1,10 @@
 // Dependency-free, deterministic SVG and Markdown. Inputs are plain text, never code.
-export function edition(d) {
+export function edition(d, key = d.date) {
   const {date, items} = d
   const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s).toISOString().startsWith(s)
   const check = (yes, why) => { if (!yes) throw Error(`${date} ${why}`) }
+  const second = key !== date
+  check(!second || key === date.replaceAll('-','_')+'_2', 'invalid issue path')
   const str = (s, n = 128) => typeof s === 'string' && s.length > 0 && s.length <= n &&
     !/[\u0000-\u001f<>\[\]|`\\\u202a-\u202e\u2066-\u2069]|https?:\/\/|@/.test(s)
   const url = s => typeof s === 'string' && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\/[^\s<>"'\\\[\]@]+$/i.test(s) &&
@@ -14,14 +16,14 @@ export function edition(d) {
   check(validDate(date) && ai === 5 && papers >= 2 && papers <= 4 && focus >= 1 &&
     ai + papers + focus === items.length, 'expected 5 AI, 2–4 papers and at least one extra focus paper')
   check(conf * 2 < papers + focus, 'conference items must be below half of all research')
-  check(items.filter(t=>t.section==='paper' && t.kind!=='학회 초록').length>=2 && items.some(t=>t.section==='focus' && t.kind!=='학회 초록'),'require at least two general papers and a separate focus paper')
+  check(items.some(t=>t.section==='focus' && t.kind!=='학회 초록'),'require a separate focus paper')
   const seen = new Set()
   items.forEach((t, i) => {
     const where = `#${i+1} ${t.source}`
     check(t.section === (i < 5 ? 'ai' : i < 5 + papers ? 'paper' : 'focus'), `section order ${where}`)
     check(str(t.source,60) && str(t.kind,14) && str(t.metric,18) && str(t.label,30), `invalid labels ${where}`)
     check([t.title,t.note].every(lines => Array.isArray(lines) && lines.length === 2 && lines.every(x => str(x,42))), `card lines ${where}`)
-    check(validDate(t.published) && t.published <= date && (t.section !== 'ai' || t.published === date), `date ${where}`)
+    check(validDate(t.published) && t.published <= date && (t.section !== 'ai' || t.published === date || (t.check && t.extra && t.discussed === date)), `date ${where}`)
     check(!t.check || str(t.check,220),`source note ${where}`)
     check(url(t.url) && (!t.extra || url(t.extra)) && !seen.has(t.url.toLowerCase()), `URL ${where}`)
     seen.add(t.url.toLowerCase())
@@ -42,7 +44,8 @@ export function edition(d) {
   const oval = (x,y,rx,ry,col,w=2,o=1) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}"/>`
   const svg = (h,b,alt) => `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="${h}" viewBox="0 0 1120 ${h}" role="img" font-family="Arial, 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">\n<title>${esc(alt)}</title>\n${b}\n</svg>\n`
   const star = (x,y,c) => `<path d="M${x} ${y-15}q0 15 15 15q-15 0-15 15q0-15-15-15q15 0 15-15" fill="${c}"/>`
-  const group = {ai:'AI 뉴스',paper:'생물학·의학',focus:'관심 논문'}
+  const broader = second || items.some(t=>t.discussed || ['화제 글','해설','수학','암호 표준','공개 글','칼럼','기술 글','에세이'].includes(t.kind))
+  const group = {ai:broader?'AI와 기술':'AI 뉴스',paper:'생물학·의학',focus:'관심 논문'}
   const palette = {ai:['#101F3E','#F8FAFF','#BBD1FF','#82E3FF','#294369','#FFBD70'],paper:['#F6F2E8','#173130','#3C615C','#006C61','#CCDBD2','#D3683B'],focus:['#12382F','#FFFDED','#C3E7D8','#B7F68A','#31584B','#FFD582']}
   const art = (t, c, b, a, f, bg) => {
     const line = (s,w=3,col=c) => path(s,col,w)
@@ -99,20 +102,20 @@ export function edition(d) {
   }
   const dateText=date.replaceAll('-','.')
   const out={}
-  const stats=`AI 뉴스 ${ai}건  ·  생물학과 의학 ${papers}건  ·  관심 논문 ${focus}편`
+  const stats=`${group.ai} ${ai}건  ·  생물학과 의학 ${papers}건  ·  관심 논문 ${focus}편`
   const cover = box(0,0,1120,305,'#0D1B34') +
     loop(78,i=>dot(660+(i*71)%454,(i*i*29+51*i)%305,i%6===0?2:1,i%6===0?'#90B9CC':'#476884'))+
     rot(893,155,-28,loop(6,i=>oval(893,155,115+i*36,40+12*i,'#78DDF6',1.6,.33+i*.1))+dot(1069,113,13,'#FFBC61'))+
     dot(892,155,52,'#99F2D4')+dot(911,143,43,'#0D1B34')+star(939,135,'#FFD281')+star(729,61,'#F6FCFF')+
-    type(48,64,'DAILY   /   '+dateText,25,'#8CE6F2',700,'start',3)+
+    type(48,64,(second?'EXTRA   /   ':'DAILY   /   ')+dateText,25,'#8CE6F2',700,'start',3)+
     type(44,172,'Observatory',86,'#FFFCEF',700,'start',-3)+type(48,251,stats,26,'#D8E5F4',600)
-  out[`${date}/cover.svg`] = svg(305,cover,`${date} Observatory · ${stats}`)
+  out[`${key}/cover.svg`] = svg(305,cover,`${date} Observatory · ${stats}`)
   const shortTitle = t=>t.title.join(' ')
   const links = ['| 분야 | 기사와 논문 |','|---|---|',...items.map((t,i)=>`| ${group[t.section]} | [${pad(i+1)}　${shortTitle(t)}](#item-${pad(i+1)})${t.presented?' · 학회 초록':''} |`)].join('\n')
   const paperCount=papers+focus
-  const md = [`# Observatory · ${date}`,`[![${stats}](cover.svg)](../)`,
-    `[발행 목록](../)　[자료실](../docs/reference/)　[출처 기록](../docs/reference/${date}.json)`,
-    `연구 ${paperCount}건 중 학회 초록 ${conf}건입니다. 날짜는 한국 시간 기준이며 논문에는 온라인 공개일을 함께 적었습니다.`,
+  const md = [`# Observatory · ${date}${second?' · 특별호':''}`,`[![${stats}](cover.svg)](../)`,
+    `[발행 목록](../)　[자료실](../docs/reference/)　[출처 기록](../docs/reference/${key}.json)`,
+    broader ? `생물학·의학과 관심 논문 ${paperCount}건 중 학회 초록은 ${conf}건입니다. 원문 공개일과 화제가 된 날이 다르면 두 날짜를 구분합니다.` : `연구 ${paperCount}건 중 학회 초록 ${conf}건입니다. 날짜는 한국 시간 기준이며 논문에는 온라인 공개일을 함께 적었습니다.`, 
     links]
   for (const [i,t] of items.entries()) {
     const n=pad(i+1), title=shortTitle(t), id=`item-${n}`
@@ -129,14 +132,14 @@ export function edition(d) {
       path('M714 132V455',b,2)+`<g transform="translate(746,118)">${art(t,c,b,a,fg,bg)}</g>`+
       type(895,401,t.metric,size(t.metric,49,326),c,750,'middle')+type(895,446,t.label,size(t.label,23,324),sub,550,'middle')+
       type(46,551,t.source,size(t.source,25,704),fg,600)+type(1075,551,t.published.replaceAll('-','.'),25,sub,600,'end',1)
-    out[`${date}/${n}.svg`]=svg(584,data,`${title} · ${t.note.join(' ')} ${t.metric} · ${t.label}`)
+    out[`${key}/${n}.svg`]=svg(584,data,`${title} · ${t.note.join(' ')} ${t.metric} · ${t.label}`)
     if (i===0 || items[i-1].section!==t.section) md.push(`## ${group[t.section]}`)
     md.push(`<a name="${id}"></a>\n\n### ${n}　${title}`,
       `![${t.note.join(' ')} ${t.metric} · ${t.label}](${n}.svg)`,
-      `**${t.kind}**　${t.presented?`발표 ${t.presented} · 초록 공개 `:''}${t.published}　[${t.source}](${t.url})${t.extra?' · [추가 자료]('+t.extra+')':''}`,
+      `**${t.kind}**　${t.presented?`발표 ${t.presented} · 초록 공개 `:''}${t.published}${t.discussed && t.discussed!==t.published?' · [논의 '+date+']('+t.extra+')':''}　[${t.source}](${t.url})${t.extra && !(t.discussed && t.discussed!==t.published)?' · [추가 자료]('+t.extra+')':''}`,
       t.body.map(s=>`- ${s}`).join('\n'))
   }
-  md.push(`[↑ 발행 목록](../) · [출처와 검증 기록](../docs/reference/${date}.json)`)
-  out[`${date}/README.md`]=md.join('\n\n')+'\n'
+  md.push(`[↑ 발행 목록](../) · [출처와 검증 기록](../docs/reference/${key}.json)`)
+  out[`${key}/README.md`]=md.join('\n\n')+'\n'
   return out
 }

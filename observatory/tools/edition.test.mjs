@@ -35,3 +35,27 @@ for(const [label,mutate] of [
   mutate(d)
   assert.throws(()=>edition(d))
 })
+
+test('special editions are independent and link to their own sources',()=>{
+  const d=load(), key='2026_12_31_2'
+  const generated=edition(d,key)
+  assert.ok(Object.keys(generated).every(s=>s.startsWith(key+'/')))
+  assert.ok(generated[key+'/README.md'].includes('reference/'+key+'.json'))
+  assert.throws(()=>edition(d,'../other'))
+})
+
+test('a resurfaced post needs evidence of current discussion',()=>{
+  const d=load()
+  const t=d.items[0]
+  Object.assign(t,{kind:'화제 글',published:'2026-12-01',discussed:d.date,check:'당일 토론을 확인했다.'})
+  assert.throws(()=>edition(d))
+  t.extra='https://example.org/discussion'
+  const md=edition(d)[d.date+'/README.md']
+  assert.ok(md.includes('논의 '+d.date))
+})
+
+test('science coverage can include a data release and a conference report',()=>{
+  const d=load()
+  Object.assign(d.items[6],{kind:'데이터 공개',url:'https://example.org/data',check:'공개일을 확인했다.'})
+  assert.ok(edition(d)[d.date+'/README.md'].includes('데이터 공개'))
+})

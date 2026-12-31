@@ -4,6 +4,7 @@
 
 | Change |
 |---|
+| Support same-day special editions and cover international AI, mathematics, technology essays and life science news. |
 | Launch [Observatory](../observatory/) with daily Korean news cards, research notes and primary sources. |
 
 ## 2026-10-29
